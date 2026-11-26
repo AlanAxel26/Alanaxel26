@@ -339,7 +339,7 @@ html.is-loading { overflow: hidden; }
   margin: 0;
   font-family: var(--font-display);
   font-weight: 800;
-  font-size: min(21vw, 27vh, 14rem);
+  font-size: min(21vw, 20vh, 14rem);
   line-height: .86;
   letter-spacing: -.045em;
 }
@@ -352,11 +352,38 @@ html.is-loading { overflow: hidden; }
 /* Une lettre du nom (créée par script.js). inline-block permet de la déplacer. */
 .ch { display: inline-block; will-change: transform; }
 
+/* Le métier, sous le nom. white-space: pre garde les espaces quand les lettres sont séparées (« Développeur web »). */
+.hero__role {
+  margin: 1.25rem 0 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: clamp(1.4rem, 4.2vw, 2.5rem);
+  line-height: 1.2;
+  letter-spacing: -.02em;
+}
+.hero__role .ch { white-space: pre; }
+
+/* Curseur qui clignote derrière la dernière lettre tapée (créé par script.js). Sa largeur est nulle : il ne pousse aucune lettre.
+   Le trait est dessiné par ::after, aligné sur le bas des lettres. Pendant la frappe (.is-typing) il reste allumé. */
+.caret { position: relative; display: inline-block; width: 0; height: .8em; vertical-align: baseline; }
+.caret::after {
+  content: "";
+  position: absolute;
+  left: .03em;
+  bottom: .02em;
+  width: .06em;
+  height: .78em;
+  background: var(--accent);
+  animation: caret-blink 1s steps(1) infinite;
+}
+.caret.is-typing::after { animation: none; opacity: 1; }
+@keyframes caret-blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+
 /* Bas du hero : phrase et boutons. Sur grand écran, ils passent dans la colonne de droite. */
 .hero__bottom {
   display: grid;
   gap: 1.75rem;
-  margin-top: 2.5rem;
+  margin-top: 2rem;
   padding-top: 1.5rem;
   border-top: 1px solid var(--rule);
 }
@@ -387,7 +414,8 @@ html.is-loading { overflow: hidden; }
 
 /* État initial des animations d'entrée (annulé si GSAP est absent) */
 .js:not(.no-motion) [data-intro],
-.js:not(.no-motion) .hero__line { opacity: 0; }
+.js:not(.no-motion) .hero__line,
+.js:not(.no-motion) .hero__role { opacity: 0; }
 
 /* ---------- Compétences ---------- */
 
@@ -407,11 +435,11 @@ html.is-loading { overflow: hidden; }
 .skills__head {
   display: grid;
   gap: 1.25rem;
-  margin-bottom: 3.5rem;
+  margin-bottom: 2.5rem;
 }
-/* Phrase d'introduction à côté du titre, en gris clair. */
+/* Phrase d'introduction sous le titre, en gris clair. */
 .skills__intro {
-  margin: 0;
+  margin: 1.25rem 0 0;
   max-width: 44ch;
   color: var(--pipe-muted);
 }
@@ -424,318 +452,196 @@ html.is-loading { overflow: hidden; }
   }
 }
 
-/* Un groupe : le titre à gauche et la liste de compétences à droite (sur grand écran). */
-.group {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 1rem 3rem;
-  padding-block: 2rem;
-  border-top: 1px solid var(--pipe-rule);
-}
-/* Grand écran : le titre du groupe passe à gauche, la liste des compétences à droite. */
-@media (min-width: 56rem) {
-  .group { grid-template-columns: 13rem minmax(0, 1fr); }
-}
-/* Nom du groupe (Interface, Serveur et données, Suivi du code...). */
-.group__title {
+/* Grand « 08 » en contour orange, avec « outils au quotidien » dessous. Décor : le titre dit déjà « huit outils ». */
+.skills__big {
   margin: 0;
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 1.25rem;
-  letter-spacing: -.01em;
-}
-
-/* Liste des compétences d'un groupe, sans puces. */
-.techs { margin: 0; padding: 0; list-style: none; }
-
-/* Couleur de survol de chaque compétence. --brand = couleur de remplissage, --on = couleur du texte posé dessus.
-   Pour une nouvelle compétence, ajoute une ligne ici (.tech--nom). */
-.tech--html   { --brand: #E34F26; --on: #111111; }
-.tech--css    { --brand: #1572B6; --on: #FFFFFF; }
-.tech--js     { --brand: #F7DF1E; --on: #111111; }
-.tech--php    { --brand: #777BB4; --on: #111111; }
-.tech--sql    { --brand: #4479A1; --on: #FFFFFF; }
-.tech--git    { --brand: #F05032; --on: #111111; }
-.tech--github { --brand: #F0F6FC; --on: #181717; }
-/* L'IA n'a pas de marque unique : magenta, la seule teinte absente du reste du site */
-.tech--ia     { --brand: #E0449B; --on: #111111; }
-
-/* Une ligne de compétence : grille « icône | nom | pastille ».
-   isolation et overflow cachent le remplissage de couleur tant qu'on ne survole pas.
-*/
-.tech {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  display: grid;
-  grid-template-columns: 2.75rem minmax(0, 1fr) auto;
-  grid-template-areas:
-    "icon name dot"
-    "icon desc dot";
-  align-items: center;
-  column-gap: 1.25rem;
-  row-gap: .15rem;
-  padding: 1.1rem 1rem;
-  border-bottom: 1px solid var(--pipe-rule);
-  transition: color .3s ease;
-}
-/* Pas de trait sous la dernière ligne d'un groupe. */
-.techs .tech:last-child { border-bottom: 0; }
-/* Au clavier, le contour est dessiné à l'intérieur de la ligne pour ne pas être coupé. */
-.tech:focus-visible { outline-offset: -3px; }
-
-/* Remplissage de la ligne avec la couleur de la marque : caché (scaleY(0)), il monte au survol. */
-.tech::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: var(--brand);
-  transform: scaleY(0);
-  transform-origin: bottom center;
-  transition: transform .4s cubic-bezier(.2, .8, .2, 1);
-}
-/* Au survol (ou au clavier) : le remplissage de couleur monte et le texte change de couleur. */
-.tech:hover,
-.tech:focus-visible { color: var(--on); }
-.tech:hover::before,
-.tech:focus-visible::before { transform: scaleY(1); }
-
-/* Petit carré qui contient l'icône de la compétence. */
-.tech__icon {
-  grid-area: icon;
-  display: grid;
-  place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  border: 1px solid var(--pipe-rule);
-  border-radius: .5rem;
-  transition: border-color .3s ease;
-}
-/* Taille du dessin de l'icône. */
-.tech__icon svg { width: 1.5rem; height: 1.5rem; }
-/* Lettres utilisées comme icône (JS, php) quand il n'y a pas de dessin. */
-.tech__glyph {
   font-family: var(--font-display);
   font-weight: 800;
-  font-size: 1.05rem;
-  letter-spacing: -.03em;
+  font-size: clamp(7rem, 22vw, 15rem);
+  line-height: .8;
+  letter-spacing: -.06em;
+  font-variant-numeric: tabular-nums;
 }
-/* « php » s'écrit en italique et en minuscules. */
-.tech__glyph--php { font-style: italic; text-transform: lowercase; }
-/* Au survol, le contour de l'icône prend la couleur du texte. */
-.tech:hover .tech__icon,
-.tech:focus-visible .tech__icon { border-color: currentColor; }
-
-/* Nom de la compétence, en grand. */
-.tech__name {
-  grid-area: name;
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: clamp(1.4rem, 3vw, 2rem);
-  line-height: 1.1;
-  letter-spacing: -.02em;
-}
-/* Courte description à côté (ou sous) le nom. */
-.tech__desc {
-  grid-area: desc;
-  color: var(--pipe-muted);
-  font-size: .95rem;
-  transition: color .3s ease;
-}
-/* Au survol, la description prend elle aussi la couleur du texte. */
-.tech:hover .tech__desc,
-.tech:focus-visible .tech__desc { color: var(--on); }
-
-/* Pastille de couleur toujours visible (utile sur écran tactile) */
-.tech__dot {
-  grid-area: dot;
-  width: .75rem;
-  height: .75rem;
-  border-radius: 50%;
-  background: var(--brand);
-  transition: background-color .3s ease;
-}
-/* Au survol, la pastille prend la couleur du texte (sinon elle se confondrait avec le remplissage). */
-.tech:hover .tech__dot,
-.tech:focus-visible .tech__dot { background: var(--on); }
-
-/* Grand écran : chaque ligne tient sur une seule rangée « icône | nom | description | pastille ». */
-@media (min-width: 56rem) {
-  .tech {
-    grid-template-columns: 2.75rem minmax(0, 12rem) minmax(0, 1fr) auto;
-    grid-template-areas: "icon name desc dot";
-  }
-}
-
-/* ---------- Du clic à la base de données ---------- */
-
-/* Espace sous le titre de la section « Du clic à la base de données ». */
-.flow__head { margin-bottom: 3rem; }
-
-/* Le schéma reste collé sur le côté pendant que les étapes défilent. */
-.flow__layout {
-  display: grid;
-  grid-template-columns: 4rem minmax(0, 1fr);
-  column-gap: 1.25rem;
-  align-items: start;
-}
-/* Grand écran : la colonne du schéma devient plus large pour laisser la place aux noms des étapes. */
-@media (min-width: 56rem) {
-  .flow__layout { grid-template-columns: 15rem minmax(0, 1fr); column-gap: 3rem; }
-}
-
-/* Boîte du schéma : position sticky = elle reste collée en haut de l'écran pendant qu'on fait défiler les étapes à côté. */
-.fviz-wrap {
-  position: sticky;
-  top: calc(5.5rem + env(safe-area-inset-top, 0px));
-  height: min(60vh, 20rem);
-  aspect-ratio: 120 / 600;
-}
-/* Grand écran : le schéma est plus haut. */
-@media (min-width: 56rem) {
-  .fviz-wrap { height: min(68vh, 32rem); }
-}
-/* Le dessin SVG remplit sa boîte ; overflow: visible laisse voir les ondes qui dépassent un peu. */
-.fviz {
+.skills__num {
   display: block;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
+  color: transparent;
+  -webkit-text-stroke: 2px var(--pipe-accent);
+}
+.skills__big small {
+  display: block;
+  margin-top: .6rem;
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: clamp(1rem, 2vw, 1.25rem);
+  line-height: 1.2;
+  letter-spacing: 0;
 }
 
-/* État de repos : tout est tracé et allumé. Le script ne masque qu'une fois prêt. */
-.fviz__out,
-.fviz__back {
-  fill: none;
-  stroke: var(--accent);
-  stroke-width: 4;
-  stroke-linecap: round;
-  stroke-dasharray: 1;
-  stroke-dashoffset: 0;
-}
-/* Le trait du retour est de la couleur du texte, pour le distinguer de l'aller (orange). */
-.fviz__back { stroke: var(--ink); }
-/* Les points des étapes. Quand le script est prêt (.is-armed), un point non atteint devient petit et vide. */
-.fdot {
-  fill: var(--accent);
-  stroke: var(--accent);
-  stroke-width: 4;
-  transform-box: fill-box;
-  transform-origin: center;
-  transition: transform .35s cubic-bezier(.3, 1.4, .5, 1), fill .25s ease, stroke .25s ease;
-}
-/* Le point voyageur, son halo et sa traînée : cachés tant que le script n'est pas prêt.
-   Sans JavaScript, on voit simplement le schéma complet.
-*/
-.fviz__packet,
-.fviz__halo,
-.fviz__trail { display: none; }
-/* Le point voyageur qui parcourt le schéma pendant le défilement. */
-.fviz__packet {
-  fill: var(--ink);
-  stroke: var(--bg);
-  stroke-width: 3;
-  transition: fill .3s ease;
-}
-.fviz__packet.is-return { fill: var(--accent); }
-/* Le halo : un cercle pâle autour du point voyageur. */
-.fviz__halo {
-  fill: var(--ink);
-  opacity: .16;
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: halo 1.4s ease-in-out infinite;
-  transition: fill .3s ease;
-}
-.fviz__halo.is-return { fill: var(--accent); }
-/* La traînée : petits points derrière le point voyageur (orange à l'aller, foncés au retour). */
-.fviz__trail { fill: var(--accent); }
-.fviz__trail.is-return { fill: var(--ink); }
-/* Anneau (onde) : invisible au repos, c'est script.js qui l'anime quand un point est atteint. */
-.fring {
-  fill: none;
-  stroke: var(--accent);
-  stroke-width: 2.5;
-  opacity: 0;
-  transform-box: fill-box;
-  transform-origin: center;
-  pointer-events: none;
-}
-/* Quand le script est prêt (.is-armed), on affiche le point voyageur, son halo et sa traînée. */
-.flow__diagram.is-armed .fviz__packet,
-.flow__diagram.is-armed .fviz__halo,
-.flow__diagram.is-armed .fviz__trail { display: block; }
-/* Le halo « respire » doucement. */
-@keyframes halo { 50% { transform: scale(1.4); opacity: .06; } }
-.flow__diagram.is-armed .fdot:not(.is-on) {
-  fill: var(--bg);
-  stroke: var(--rule);
-  transform: scale(.55);
-}
-
-/* Noms des étapes à côté des points (écrans larges seulement). */
-.flabels { display: none; margin: 0; padding: 0; list-style: none; }
-@media (min-width: 56rem) {
-  .flabels { display: block; }
-  .flabel {
-    position: absolute;
-    left: calc(100% + .9rem);
-    transform: translateY(-50%);
-    font-family: var(--font-display);
-    font-weight: 700;
-    font-size: 1.05rem;
-    letter-spacing: -.01em;
-    white-space: nowrap;
-    transition: opacity .4s ease, transform .5s cubic-bezier(.2, .8, .2, 1);
-  }
-  .flow__diagram.is-armed .flabel:not(.is-on) { opacity: .25; transform: translateY(-50%) translateX(-.5rem); }
-}
-
-/* Liste des étapes à droite ; counter-reset remet à zéro le compteur qui numérote les étapes. */
-.fsteps {
+/* Les 4 familles d'outils : un trait en haut, puis une case par famille (1 colonne sur téléphone, 2 sur tablette, 4 sur grand écran). */
+.skills__cells {
+  list-style: none;
   margin: 0;
   padding: 0;
-  list-style: none;
-  counter-reset: step;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  border-top: 1px solid var(--pipe-rule);
 }
-/* Une étape (texte à droite). min-height laisse de la place pour défiler.
-   counter-increment numérote automatiquement 1, 2, 3...
-*/
-.fstep {
-  counter-increment: step;
-  min-height: clamp(11rem, 38vh, 19rem);
-  padding-bottom: 2rem;
-  transition: opacity .45s ease, transform .6s cubic-bezier(.2, .8, .2, 1);
+@media (min-width: 36rem) {
+  .skills__cells { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-/* La dernière étape (le retour) n'a pas besoin d'espace en plus pour défiler. */
-.fstep--return {
-  min-height: 0;
-  padding-bottom: 0;
+@media (min-width: 64rem) {
+  .skills__cells { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
-/* Une étape pas encore atteinte est pâle et décalée vers la droite ; elle se place en s'allumant. */
-.flow__diagram.is-armed .fstep:not(.is-on) { opacity: .25; transform: translateX(1.25rem); }
-/* Titre d'une étape. */
-.fstep h3 {
-  margin: 0 0 .6rem;
+.skills__cell { border-bottom: 1px solid var(--pipe-rule); }
+.skills__cell > div {
+  position: relative;
+  display: grid;
+  gap: .35rem;
+  height: 100%;
+  padding: 1.5rem 2.5rem 1.5rem 0;
+  color: inherit;
+  text-decoration: none;
+}
+@media (min-width: 64rem) {
+  .skills__cell { border-bottom: 0; }
+  .skills__cell + .skills__cell { border-left: 1px solid var(--pipe-rule); }
+  .skills__cell > div { padding: 1.75rem 2.5rem 1.75rem 1.25rem; }
+  .skills__cell:first-child > div { padding-left: 0; }
+}
+.skills__n {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: clamp(3rem, 6vw, 4.5rem);
+  line-height: 1;
+  letter-spacing: -.05em;
+}
+.skills__t {
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: clamp(1.3rem, 2.4vw, 1.75rem);
-  line-height: 1.15;
+  font-size: 1.2rem;
+  line-height: 1.2;
   letter-spacing: -.01em;
 }
-/* Le numéro de l'étape est généré par CSS (compteur), pas écrit dans le HTML. */
-.fstep h3::before {
-  content: counter(step);
-  display: block;
-  margin-bottom: .35rem;
-  color: var(--accent);
-  font-family: var(--font-body);
-  font-size: .95rem;
-  font-weight: 600;
+.skills__list { color: var(--pipe-muted); font-size: .95rem; }
+/* ---------- Le trajet : navigateur, serveur, base de données ---------- */
+
+/* Espace sous le titre de la section. */
+.flow__head { margin-bottom: 3rem; }
+
+/* Les 3 étapes. Sur téléphone elles sont l'une sous l'autre, reliées par un trait vertical. */
+.trail {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0;
 }
-/* Texte d'une étape, en gris. */
-.fstep p { margin: 0; max-width: 36ch; color: var(--muted); }
+.trail__node {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: .9rem;
+  padding: 0 0 2.25rem 2.25rem;
+}
+.trail__node:last-child { padding-bottom: 0; }
+
+/* Le trait qui relie une étape à la suivante. --p (0 à 1) est la part déjà tracée : script.js la fait monter de 0 à 1.
+   Sans JavaScript, --p vaut 1 par défaut et le trait est complet. */
+.trail__line {
+  position: absolute;
+  left: .45rem;
+  top: .9rem;
+  bottom: -.1rem;
+  width: 2px;
+  background: var(--rule);
+  transform-origin: top;
+  transform: scaleY(var(--p, 1));
+}
+.trail__node:last-child .trail__line { display: none; }
+
+/* Le point orange de l'étape, avec un halo. */
+.trail__dot {
+  position: absolute;
+  left: 0;
+  top: .15rem;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.trail__where {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.3rem;
+  line-height: 1.2;
+  letter-spacing: -.01em;
+}
+
+/* Les outils de l'étape, en pastilles. */
+.trail__tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.trail__tools span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 1.1rem;
+  border: 1.5px solid var(--rule);
+  border-radius: 999px;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: clamp(1.25rem, 3vw, 1.75rem);
+  line-height: 1;
+  letter-spacing: -.03em;
+  color: inherit;
+  text-decoration: none;
+}
+.trail__why { margin: 0; max-width: 32ch; color: var(--muted); font-size: .95rem; }
+
+/* Grand écran : les 3 étapes sont côte à côte, reliées par un trait horizontal. */
+@media (min-width: 52rem) {
+  .trail { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2rem; }
+  .trail__node { padding: 2.25rem 0 0; }
+  .trail__line {
+    left: 1.25rem;
+    right: -2rem;
+    top: .45rem;
+    bottom: auto;
+    width: auto;
+    height: 2px;
+    transform-origin: left;
+    transform: scaleX(var(--p, 1));
+  }
+  /* Le dernier trait s'efface vers la droite : le trajet continue (le retour de la réponse). */
+  .trail__node:last-child .trail__line {
+    display: block;
+    right: 0;
+    background: linear-gradient(90deg, var(--rule), transparent);
+  }
+  .trail__dot { left: 0; top: 0; }
+}
+
+/* Sous le trajet : Git, GitHub et l'IA, qui accompagnent toutes les étapes. */
+.trail__extra {
+  list-style: none;
+  margin: clamp(2rem, 5vw, 3.5rem) 0 0;
+  padding: 1.5rem 0 0;
+  border-top: 1px solid var(--rule);
+  display: grid;
+  gap: 1.25rem;
+}
+@media (min-width: 52rem) {
+  .trail__extra { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2rem; }
+}
+.trail__extra b { display: block; font-family: var(--font-display); font-weight: 700; font-size: 1.1rem; letter-spacing: -.01em; }
+.trail__extra span { display: block; margin-top: .2rem; max-width: 46ch; color: var(--muted); font-size: .95rem; }
 
 /* ---------- Projets ---------- */
 
@@ -821,6 +727,21 @@ html.is-loading { overflow: hidden; }
 }
 /* Au survol, l'infobulle apparaît en glissant légèrement. */
 .work__btn:hover::after { opacity: 1; transform: none; }
+
+/* Bouton devenu lien (projet en ligne) : cliquable, sans infobulle « Bientôt disponible ». */
+a.work__btn--link {
+  display: inline-block;
+  color: var(--ink);
+  border-color: var(--ink);
+  text-decoration: none;
+  cursor: pointer;
+}
+a.work__btn--link::after { display: none; }
+a.work__btn--link:focus-visible {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+  color: var(--accent);
+}
 
 /* Tablette (de 40rem à 56rem) : la ligne tient sur deux colonnes.
    À gauche le titre et les technologies, à droite le statut et le bouton. */
@@ -1019,6 +940,130 @@ html.is-loading { overflow: hidden; }
   .nav__links { justify-content: space-between; gap: .25rem .75rem; }
   /* Plus de place en haut du hero : le menu est plus haut sur téléphone. */
   .hero { padding-top: 8.5rem; }
+}
+
+/* ---------- Menu hamburger ---------- */
+
+/* Caché par défaut : sans JavaScript, c'est le menu du haut (liens sur 2 lignes) qui reste utilisé sur téléphone. */
+.nav__toggle, .menu { display: none; }
+
+@media (max-width: 39.99rem) {
+  /* Avec JavaScript : le menu du haut est remplacé par le bouton hamburger et le panneau. */
+  .js .nav > nav { display: none; }
+  .js .nav { padding-block: 1rem; }
+  .js .hero { padding-top: 6rem; }
+
+  /* Le bouton : rond, fixé en haut à droite pour rester accessible pendant le défilement. Il passe au-dessus du panneau (z-index 60). */
+  .js .nav__toggle {
+    position: fixed;
+    top: max(.75rem, calc(env(safe-area-inset-top, 0px) + .5rem));
+    right: var(--pad-r);
+    z-index: 60;
+    display: grid;
+    place-items: center;
+    width: 3rem;
+    height: 3rem;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--ink);
+    color: var(--bg);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, .22);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color .25s ease, color .25s ease;
+  }
+  /* Les 3 barres : elles se transforment en croix quand le menu est ouvert. */
+  .nav__bars { position: relative; display: block; width: 1.35rem; height: 1rem; }
+  .nav__bars span {
+    position: absolute;
+    left: 0;
+    width: 100%;
+    height: 2px;
+    border-radius: 1px;
+    background: currentColor;
+    transition: transform .35s cubic-bezier(.65, 0, .35, 1), opacity .2s ease, top .35s cubic-bezier(.65, 0, .35, 1);
+  }
+  .nav__bars span:nth-child(1) { top: 0; }
+  .nav__bars span:nth-child(2) { top: calc(50% - 1px); }
+  .nav__bars span:nth-child(3) { top: calc(100% - 2px); }
+  .menu-open .nav__toggle { background: var(--pipe-accent); color: var(--pipe-bg); }
+  .menu-open .nav__bars span:nth-child(1) { top: calc(50% - 1px); transform: rotate(45deg); }
+  .menu-open .nav__bars span:nth-child(2) { opacity: 0; }
+  .menu-open .nav__bars span:nth-child(3) { top: calc(50% - 1px); transform: rotate(-45deg); }
+
+  /* Le panneau : plein écran, fond sombre des compétences. Il s'ouvre en cercle depuis le bouton (clip-path). 100dvh suit la barre d'adresse du téléphone. */
+  .js .menu {
+    position: fixed;
+    inset: 0;
+    z-index: 55;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-height: 100dvh;
+    padding-block: calc(6rem + env(safe-area-inset-top, 0px)) calc(1.75rem + env(safe-area-inset-bottom, 0px));
+    padding-left: var(--pad-l);
+    padding-right: var(--pad-r);
+    overflow-y: auto;
+    background: var(--pipe-bg);
+    color: var(--pipe-ink);
+    clip-path: circle(0 at calc(100% - var(--pad-r) - 1.5rem) 2.25rem);
+    transition: clip-path .55s cubic-bezier(.65, 0, .35, 1);
+  }
+  .js .menu[hidden] { display: none; }
+  .js .menu.is-open { clip-path: circle(150vmax at calc(100% - var(--pad-r) - 1.5rem) 2.25rem); }
+
+  /* Les liens : très grands, numérotés, l'un sous l'autre. Ils montent l'un après l'autre à l'ouverture. */
+  .menu__links { list-style: none; margin: 0; padding: 0; counter-reset: menu; }
+  .menu__links li { counter-increment: menu; border-bottom: 1px solid var(--pipe-rule); }
+  .menu__links a {
+    display: flex;
+    align-items: baseline;
+    gap: .9rem;
+    padding: 1rem 0;
+    color: inherit;
+    text-decoration: none;
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: clamp(2.25rem, 12vw, 3.5rem);
+    line-height: 1.05;
+    letter-spacing: -.04em;
+    opacity: 0;
+    transform: translateY(1.25rem);
+    transition: opacity .4s ease, transform .5s cubic-bezier(.2, .8, .2, 1), color .2s ease;
+  }
+  .menu__links a::before {
+    content: "0" counter(menu);
+    font-family: var(--font-body);
+    font-weight: 600;
+    font-size: .8rem;
+    letter-spacing: 0;
+    color: var(--pipe-muted);
+  }
+  .menu :focus-visible { outline-color: var(--pipe-accent); }
+  .menu__links a:hover, .menu__links a:focus-visible { color: var(--pipe-accent); }
+  .menu.is-open .menu__links a { opacity: 1; transform: none; }
+  .menu.is-open li:nth-child(1) a { transition-delay: .18s, .18s, 0s; }
+  .menu.is-open li:nth-child(2) a { transition-delay: .25s, .25s, 0s; }
+  .menu.is-open li:nth-child(3) a { transition-delay: .32s, .32s, 0s; }
+  .menu.is-open li:nth-child(4) a { transition-delay: .39s, .39s, 0s; }
+  .menu__foot { margin: 1.5rem 0 0; color: var(--pipe-muted); font-size: .95rem; }
+  /* Page derrière le panneau : plus de défilement tant qu'il est ouvert. */
+  html.menu-open { overflow: hidden; }
+}
+
+/* Écran bas (téléphone tenu en paysage) : les 4 grands liens ne tenaient plus dans la hauteur. On les range sur 2 colonnes, plus petits, avec moins d'espace en haut et en bas. */
+@media (max-width: 39.99rem) and (max-height: 32rem) {
+  .js .menu { padding-block: calc(3.75rem + env(safe-area-inset-top, 0px)) calc(.75rem + env(safe-area-inset-bottom, 0px)); }
+  .menu__links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1.5rem; }
+  .menu__links a { padding-block: .55rem; font-size: clamp(1.4rem, 5.5vw, 2.1rem); }
+  .menu__foot { margin-top: .75rem; }
+}
+
+/* Écran très bas en colonne unique (petit téléphone, clavier ouvert...) : mêmes économies d'espace. */
+@media (max-width: 39.99rem) and (max-height: 40rem) and (min-height: 32.01rem) {
+  .js .menu { padding-top: calc(4.5rem + env(safe-area-inset-top, 0px)); }
+  .menu__links a { padding-block: .7rem; font-size: clamp(2rem, 10vw, 2.75rem); }
 }
 
 /* Écran tactile : les liens et boutons font au moins 44 px de haut, la taille recommandée pour un doigt. */

@@ -1,5 +1,5 @@
 // SCRIPT PRINCIPAL DU PORTFOLIO
-// Ordre des animations : 0) écran de chargement, 1) entrée du nom, 2) compétences, 3) trajet d'un clic.
+// Ordre des animations : 0) écran de chargement, 1) entrée du nom, 2) compétences, 3) le trajet.
 // Sans GSAP ou avec « mouvement réduit », rien ne s'anime et tout reste lisible.
 (() => {
   // Tout le code est enfermé dans une fonction qui s'exécute seule : les variables restent privées.
@@ -48,6 +48,54 @@
   }
   initToTop();
 
+  /* ------------------------------------------------------------
+     Menu hamburger (téléphone). Placé AVANT le test de GSAP : il marche aussi sans GSAP et avec « mouvement réduit »
+     (les transitions sont dans le CSS). Ouvrir : le panneau couvre l'écran, la page derrière est bloquée (inert, pas de défilement)
+     et le focus passe au premier lien. Fermer : bouton, touche Échap, clic sur un lien, ou passage en écran large.
+     ------------------------------------------------------------ */
+  function initMenu() {
+    const btn = document.querySelector('.nav__toggle');
+    const panel = document.getElementById('menu');
+    if (!btn || !panel) return;
+    const root = document.documentElement;
+    // Ce qui doit être bloqué derrière le panneau : le contenu, le pied de page, le bouton « retour en haut », le lien d'évitement.
+    const behind = document.querySelectorAll('main, footer, .to-top, .skip');
+    const wide = window.matchMedia('(min-width: 40rem)');
+
+    const setOpen = (open, returnFocus) => {
+      if (open === root.classList.contains('menu-open')) return;
+      root.classList.toggle('menu-open', open);
+      btn.setAttribute('aria-expanded', String(open));
+      btn.setAttribute('aria-label', open ? 'Fermer le menu' : 'Ouvrir le menu');
+      behind.forEach((el) => { el.inert = open; });
+      if (open) {
+        panel.hidden = false;
+        // Un tour de boucle plus tard, pour que la transition CSS parte de l'état « fermé ».
+        requestAnimationFrame(() => {
+          panel.classList.add('is-open');
+          const first = panel.querySelector('a');
+          if (first) first.focus({ preventScroll: true });
+        });
+      } else {
+        panel.classList.remove('is-open');
+        // On cache le panneau (display) une fois la transition finie, pour qu'il ne soit plus atteignable au clavier.
+        window.setTimeout(() => { if (!root.classList.contains('menu-open')) panel.hidden = true; }, 450);
+        if (returnFocus) btn.focus({ preventScroll: true });
+      }
+    };
+
+    btn.addEventListener('click', () => setOpen(!root.classList.contains('menu-open'), true));
+    // Un clic sur un lien ferme le menu ; le lien fait ensuite défiler la page jusqu'à sa section.
+    panel.addEventListener('click', (e) => { if (e.target.closest('a')) setOpen(false, false); });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && root.classList.contains('menu-open')) setOpen(false, true);
+    });
+    // Si on tourne le téléphone ou qu'on agrandit la fenêtre, le menu du haut revient : on ferme le panneau.
+    const onWide = () => { if (wide.matches) setOpen(false, false); };
+    if (wide.addEventListener) wide.addEventListener('change', onWide); else wide.addListener(onWide);
+  }
+  initMenu();
+
   // Sans GSAP (réseau bloqué) ou avec "mouvement réduit" : tout reste visible, sans animation.
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (!window.gsap || !window.ScrollTrigger || reduceMotion) {
@@ -62,7 +110,7 @@
   const css = (name) => getComputedStyle(root).getPropertyValue(name).trim();
 
   /* ------------------------------------------------------------
-     1. Entrée de la page : le nom monte lettre par lettre,
+     1. Entrée de la page : le nom est tapé lettre par lettre (curseur clignotant),
         puis le reste apparaît.
      ------------------------------------------------------------ */
   function heroIntro() {
@@ -78,19 +126,57 @@
       });
     });
 
-    // Rend les lignes visibles (le CSS les cache au départ).
-    gsap.set('.hero__line', { autoAlpha: 1 });
+    // Rend les lignes visibles (le CSS les cache au départ). Les lettres, elles, sont cachées : elles seront « tapées » une à une.
+    gsap.set('.hero__line, .hero__role', { autoAlpha: 1 });
+    gsap.set('[data-split] .ch', { autoAlpha: 0 });
 
-    // Animation en deux temps : 1) les lettres montent l'une après l'autre ; 2) le reste (menu, phrase, boutons) apparaît en fondu.
-    // '-=0.55' = la 2e animation commence un peu avant la fin de la 1re.
-    gsap.timeline({ defaults: { ease: 'power4.out' } })
-      .from('.hero__line .ch', { yPercent: 110, duration: 1.1, stagger: 0.07 })
-      .fromTo(
-        '[data-intro]',
-        { autoAlpha: 0, y: 16 },
-        { autoAlpha: 1, y: 0, duration: 0.8, stagger: 0.12 },
-        '-=0.55'
-      );
+    // Le reste (menu, phrase, boutons) apparaît en fondu pendant que le nom se tape.
+    gsap.fromTo(
+      '[data-intro]',
+      { autoAlpha: 0, y: 16 },
+      { autoAlpha: 1, y: 0, duration: 0.8, stagger: 0.12, ease: 'power4.out', delay: 0.5 }
+    );
+    nameTyping();
+  }
+
+  // Le nom « Alan Axel » puis « Développeur web » sont tapés une lettre après l'autre, avec un curseur qui clignote. Il reste affiché quelques secondes,
+  // s'efface lettre par lettre, puis recommence, sans fin. Les lettres cachées gardent leur place : le texte ne bouge jamais.
+  // Cette boucle suit le temps, pas le défilement : elle continue aussi quand degrade() simplifie la page (aperçu dans un cadre, par exemple).
+  let heroLoop = null;
+  function nameTyping() {
+    const letters = gsap.utils.toArray('[data-split] .ch');
+    if (!letters.length) return;
+    // Le curseur : un petit trait orange (dessiné par le CSS, .caret) qu'on déplace juste après la dernière lettre visible.
+    const caret = document.createElement('span');
+    caret.className = 'caret';
+    caret.setAttribute('aria-hidden', 'true');
+    const place = (k) => { if (k < 0) letters[0].before(caret); else letters[k].after(caret); };
+    const show = (k) => { gsap.set(letters[k], { autoAlpha: 1 }); place(k); };
+    const hide = (k) => { gsap.set(letters[k], { autoAlpha: 0 }); place(k - 1); };
+    const typing = (on) => caret.classList.toggle('is-typing', on); // pendant la frappe le curseur reste allumé
+
+    const last = letters.length - 1;
+    heroLoop = gsap.timeline({ repeat: -1 });
+    heroLoop.add(() => { gsap.set(letters, { autoAlpha: 0 }); place(-1); typing(false); });
+    heroLoop.add(() => {}, '+=0.9'); // le curseur clignote seul avant de commencer
+    letters.forEach((_, k) => {
+      // Une courte pause à chaque changement de ligne : après « Alan », puis avant « Développeur web ».
+      const wait = k === 0 ? 0 : (letters[k - 1].parentNode !== letters[k].parentNode ? 0.3 : 0.13);
+      heroLoop.add(() => { typing(true); show(k); }, `+=${wait}`);
+    });
+    heroLoop.add(() => typing(false), '+=0.05');
+    heroLoop.add(() => {}, '+=3'); // le nom reste affiché, le curseur clignote
+    for (let k = last; k >= 0; k--) heroLoop.add(() => { typing(true); hide(k); }, '+=0.06');
+    heroLoop.add(() => typing(false), '+=0.05');
+    heroLoop.add(() => {}, '+=0.4');
+
+    // On met la boucle en pause quand le hero n'est plus à l'écran (rien à animer pour rien).
+    if ('IntersectionObserver' in window) {
+      const io = new IntersectionObserver(([entry]) => {
+        if (entry.isIntersecting) heroLoop.resume(); else heroLoop.pause();
+      });
+      io.observe(document.querySelector('.hero'));
+    }
   }
 
   /* ------------------------------------------------------------
@@ -160,155 +246,66 @@
   }
 
   /* ------------------------------------------------------------
-     2. Compétences : les lignes de chaque groupe arrivent
-        l'une après l'autre quand le groupe entre à l'écran.
-        (Le survol coloré est en CSS.)
+     2. Compétences : le « 08 » compte jusqu'à huit et les 4 cases
+        montent l'une après l'autre.
      ------------------------------------------------------------ */
   function skillsReveal() {
-    // Pour chaque groupe, ses lignes arrivent l'une après l'autre (stagger) quand il entre à l'écran. once: true = une seule fois.
-    gsap.utils.toArray('.group').forEach((group) => {
-      gsap.from(group.querySelectorAll('.tech'), {
-        autoAlpha: 0,
-        y: 28,
-        duration: 0.7,
-        stagger: 0.09,
-        ease: 'power3.out',
-        scrollTrigger: { trigger: group, start: 'top 82%', once: true },
+    // Le grand « 08 » compte de 00 à 08 quand il entre à l'écran. Le texte final reste « 08 » dans le HTML (lisible sans JS).
+    const num = document.querySelector('.skills__num');
+    if (num) {
+      const s = { v: 0 };
+      num.textContent = '00';
+      gsap.to(s, {
+        v: 8,
+        duration: 1.4,
+        ease: 'power2.out',
+        onUpdate: () => { num.textContent = String(Math.round(s.v)).padStart(2, '0'); },
+        onComplete: () => { num.textContent = '08'; },
+        scrollTrigger: { trigger: '.skills__big', start: 'top 85%', once: true },
       });
-      // Le nom du groupe (Interface, Serveur et données...) glisse depuis la gauche en même temps.
-      gsap.from(group.querySelector('.group__title'), {
-        autoAlpha: 0,
-        x: -24,
-        duration: 0.7,
-        ease: 'power3.out',
-        scrollTrigger: { trigger: group, start: 'top 82%', once: true },
-      });
+    }
+    // Les 4 cases (Interface, Serveur...) montent l'une après l'autre.
+    gsap.from('.skills__cell', {
+      autoAlpha: 0,
+      y: 24,
+      duration: 0.7,
+      stagger: 0.1,
+      ease: 'power3.out',
+      scrollTrigger: { trigger: '.skills__cells', start: 'top 88%', once: true },
     });
   }
 
   /* ------------------------------------------------------------
-     3. Trajet d'un clic : un point parcourt le schéma pendant le
-        scroll (aller jusqu'à la base, puis retour vers l'écran).
-        Les points et les étapes s'allument à son passage.
+     3. Le trajet : à l'arrivée de chaque étape, son point
+        apparaît avec une onde, le texte monte, puis le trait
+        vers l'étape suivante se trace (navigateur > serveur > base).
      ------------------------------------------------------------ */
-  // Sera remplie par flowDiagram() ; degrade() l'appelle pour afficher le schéma complet, sans animation.
-  let flowFinish = null;
-
-  function flowDiagram() {
-    const wrap = document.querySelector('.flow__diagram');
-    if (!wrap) return;
-
-    // On récupère les éléments du schéma (dessinés dans index.html).
-    const out = wrap.querySelector('.fviz__out');
-    const back = wrap.querySelector('.fviz__back');
-    const packet = wrap.querySelector('.fviz__packet');
-    const halo = wrap.querySelector('.fviz__halo');
-    const trail = gsap.utils.toArray('.fviz__trail', wrap);
-    const rings = gsap.utils.toArray('.fring', wrap);
-    const dots = gsap.utils.toArray('.fdot', wrap);
-    const steps = gsap.utils.toArray('.fstep', wrap);
-    const labels = gsap.utils.toArray('.flabel', wrap);
-
-    const OUT_SHARE = 0.75;                       // part du défilement pour l'aller
-    // Longueurs réelles des deux tracés : elles servent à placer le point dessus.
-    const lenOut = out.getTotalLength();
-    const lenBack = back.getTotalLength();
-    // clamp(v) force une valeur à rester entre 0 et 1.
-    const clamp = (v) => Math.min(1, Math.max(0, v));
-    // reachAt[i] = progression (0 à 1) à partir de laquelle le point numéro i est « atteint ».
-    const reachAt = dots.map((_, i) => (i / (dots.length - 1)) * OUT_SHARE);
-    // Au-delà de cette progression, on considère que la réponse est revenue au formulaire.
-    const DONE_AT = 0.985;
-
-    // Position du point sur le tracé (aller puis retour) pour une progression p.
-    const pointAt = (p) => (p <= OUT_SHARE
-      ? out.getPointAtLength(lenOut * clamp(p / OUT_SHARE))
-      : back.getPointAtLength(lenBack * clamp((p - OUT_SHARE) / (1 - OUT_SHARE))));
-
-    // Onde qui s'écarte d'un point quand le trait l'atteint.
-    const pulse = (ring, color) => {
-      if (ring._anim) ring._anim.cancel();
-      ring.style.stroke = color;
-      ring._anim = ring.animate(
-        [{ transform: 'scale(1)', opacity: 0.85 }, { transform: 'scale(2.9)', opacity: 0 }],
-        { duration: 950, easing: 'cubic-bezier(.2, .7, .3, 1)' }
-      );
-    };
-
-    // Couleurs du site lues dans le CSS : orange pour les ondes à l'aller, couleur du texte pour l'arrivée.
-    const accent = css('--accent');
-    const ink = css('--ink');
-    let fx = false;                               // pas d'effets pour le rendu initial
-    // Mémoire de l'état précédent : elle sert à lancer l'onde seulement au moment où un point vient d'être atteint (pas à chaque défilement).
-    const wasOn = dots.map(() => false);
-    let wasDone = false;
-
-    // render(p) dessine tout le schéma pour une progression p (0 = début, 1 = fin).
-    // Elle est appelée à chaque mouvement de défilement.
-    const render = (p) => {
-      const tOut = clamp(p / OUT_SHARE);
-      const tBack = clamp((p - OUT_SHARE) / (1 - OUT_SHARE));
-      const returning = p > OUT_SHARE;
-      out.style.strokeDashoffset = 1 - tOut;
-      back.style.strokeDashoffset = 1 - tBack;
-
-      const pt = pointAt(p);
-      packet.setAttribute('cx', pt.x);
-      packet.setAttribute('cy', pt.y);
-      halo.setAttribute('cx', pt.x);
-      halo.setAttribute('cy', pt.y);
-      // Traînée : le point précédent de quelques pas, de plus en plus petit et pâle.
-      trail.forEach((dot, i) => {
-        const q = pointAt(Math.max(0, p - (i + 1) * 0.014));
-        dot.setAttribute('cx', q.x);
-        dot.setAttribute('cy', q.y);
-        dot.setAttribute('opacity', (0.55 - i * 0.13).toFixed(2));
-        dot.classList.toggle('is-return', returning);
+  function trailReveal() {
+    const nodes = gsap.utils.toArray('.trail__node');
+    if (!nodes.length) return;
+    // Sur grand écran les 3 étapes arrivent ensemble : on les décale pour qu'elles se suivent. Sur téléphone, chacune part quand on y arrive.
+    const side = window.matchMedia('(min-width: 52rem)').matches;
+    nodes.forEach((node, i) => {
+      const dot = node.querySelector('.trail__dot');
+      const line = node.querySelector('.trail__line');
+      const content = node.querySelectorAll('.trail__where, .trail__tools li, .trail__why');
+      const tl = gsap.timeline({
+        delay: side ? i * 0.55 : 0,
+        scrollTrigger: { trigger: node, start: 'top 85%', once: true },
       });
-      packet.classList.toggle('is-return', returning);
-      halo.classList.toggle('is-return', returning);
-
-      dots.forEach((dot, i) => {
-        const on = p >= reachAt[i] - 0.001;
-        if (on && !wasOn[i] && fx && i > 0) pulse(rings[i], accent);
-        wasOn[i] = on;
-        dot.classList.toggle('is-on', on);
-      });
-      labels.forEach((label, i) => label.classList.toggle('is-on', p >= reachAt[i] - 0.001));
-      // Les 4 premières étapes suivent les points ; la dernière s'allume pendant le retour.
-      steps.forEach((step, i) => {
-        const at = i < dots.length ? reachAt[i] : 0.95;
-        step.classList.toggle('is-on', p >= at - 0.001);
-      });
-
-      // Arrivée : la réponse est revenue au formulaire.
-      const done = p >= DONE_AT;
-      if (done && !wasDone && fx) pulse(rings[0], ink);
-      wasDone = done;
-    };
-
-    // « Armé » : le CSS peut maintenant atténuer ce qui n'est pas encore atteint.
-    wrap.classList.add('is-armed');
-    // p = progression du trajet (0 à 1). render(0) dessine l'état de départ, puis fx = true autorise les ondes.
-    const state = { p: 0 };
-    render(0);
-    fx = true;
-
-    // Relie la progression p au défilement : elle passe de 0 à 1 pendant que la liste des étapes défile.
-    // scrub: 1 = l'animation suit le défilement, avec un peu d'inertie.
-    gsap.to(state, {
-      p: 1,
-      ease: 'none',
-      onUpdate: () => render(state.p),
-      scrollTrigger: { trigger: wrap.querySelector('.fsteps'), start: 'top 60%', end: 'bottom bottom', scrub: 1 },
+      tl.from(dot, { scale: 0, duration: 0.45, ease: 'back.out(2.2)' })
+        .from(content, { autoAlpha: 0, y: 18, duration: 0.6, stagger: 0.07, ease: 'power3.out' }, '<0.1')
+        .fromTo(line, { '--p': 0 }, { '--p': 1, duration: 0.7, ease: 'power2.inOut' }, '>-0.2');
     });
-
-    // Utilisée par degrade() : affiche le schéma complet, sans animation.
-    flowFinish = () => {
-      fx = false;
-      render(1);
-      wrap.classList.remove('is-armed');
-    };
+    // Git, GitHub et l'IA arrivent après le trajet.
+    gsap.from('.trail__extra li', {
+      autoAlpha: 0,
+      y: 20,
+      duration: 0.7,
+      stagger: 0.12,
+      ease: 'power3.out',
+      scrollTrigger: { trigger: '.trail__extra', start: 'top 90%', once: true },
+    });
   }
 
   /* ------------------------------------------------------------
@@ -437,20 +434,23 @@
     if (degraded) return;
     degraded = true;
     ScrollTrigger.getAll().forEach((t) => t.kill(true));
-    gsap.set('.tech, .group__title', { clearProps: 'all' });
+    gsap.set('.skills__cell', { clearProps: 'all' });
+    const skNum = document.querySelector('.skills__num');
+    if (skNum) skNum.textContent = '08';
     // On arrête les révélations et on remet tout ce qu'elles cachaient en état normal.
     observers.forEach((o) => o.disconnect());
     tweens.forEach((t) => t.kill());
     if (revealed.length) gsap.set(revealed, { clearProps: 'all' });
     gsap.set('.hero__name', { clearProps: 'all' });
-    if (flowFinish) flowFinish();
+    gsap.set('.trail__line', { '--p': 1 });
+    gsap.set('.trail__dot, .trail__where, .trail__tools li, .trail__why, .trail__extra li', { clearProps: 'all' });
   };
 
   // Installe les animations liées au défilement (compétences, trajet, révélations, progression et profondeur).
   const setup = () => {
     if (isFlat()) { degrade(); return; }
     skillsReveal();
-    flowDiagram();
+    trailReveal();
     sectionReveals();
     scrollProgress();
     heroParallax();
